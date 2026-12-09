@@ -1,8 +1,9 @@
-name: keep-supabase-alive (4x daily)
+name: keep-supabase-alive (6x daily)
 
 on:
   schedule:
-    - cron: "0 */6 * * *"  # 00:00, 06:00, 12:00, 18:00 UTC
+    # Every 4h at minute 17: scheduled runs at :00 are the ones GitHub delays or drops most.
+    - cron: "17 */4 * * *"
   workflow_dispatch: {}
 
 jobs:
@@ -12,13 +13,16 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL_PROJECT_A }}
       SUPABASE_ANON: ${{ secrets.SUPABASE_ANON_PROJECT_A }}
     steps:
-      - name: Query products table
+      - name: Write heartbeat
         run: |
           set -e
-          # Real read on a user table: a constant RPC (select 1) may not count as database activity.
+          # A write (keep_alive() updates one row, see supabase/09-keep-alive-heartbeat.sql).
+          # A daily read on products was not enough: the project was paused on 2026-12-05 anyway.
           # --fail-with-body turns any HTTP error into a failed job instead of a silent success.
           curl -sS --fail-with-body \
             -w "\nHTTP %{http_code}\n" \
-            "$SUPABASE_URL/rest/v1/products?select=id&limit=1" \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/keep_alive" \
             -H "apikey: $SUPABASE_ANON" \
-            -H "Authorization: Bearer $SUPABASE_ANON"
+            -H "Authorization: Bearer $SUPABASE_ANON" \
+            -H "Content-Type: application/json" \
+            -d '{}'
