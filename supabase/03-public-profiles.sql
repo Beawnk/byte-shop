@@ -12,6 +12,8 @@ create or replace view public.public_profiles as
   select id, name, avatar
     from public.users;
 
+comment on view public.public_profiles is 'security definer intencional: expõe só id/name/avatar para a vitrine. Nunca adicionar colunas privadas (email, endereço) aqui: a view ignora o RLS de users.';
+
 revoke all on public.public_profiles from anon, authenticated;
 grant select on public.public_profiles to anon, authenticated;
 
